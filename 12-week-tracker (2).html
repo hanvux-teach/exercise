@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12-Week Bodyweight Tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #F7F6F2;
+    color: #2C2C2A;
+    margin: 0;
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: #6B6A65; margin: 0 0 20px; }
+
+  .top-controls {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .week-picker { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  select {
+    padding: 6px 10px; border-radius: 8px; border: 1px solid #D8D6CD;
+    font-size: 14px; background: #fff;
+  }
+  .progress-wrap { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 8px; }
+  .progress-track {
+    flex: 1; height: 8px; background: #E6E4DB; border-radius: 4px; overflow: hidden;
+  }
+  .progress-bar { height: 100%; width: 0%; background: #C9793F; border-radius: 4px; transition: width .25s ease; }
+  .progress-pct { font-size: 13px; color: #6B6A65; min-width: 34px; text-align: right; }
+
+  .day-card {
+    background: #fff; border-radius: 14px; padding: 16px 18px;
+    margin-bottom: 12px; border: 1px solid #EAE8DF;
+  }
+  .day-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .day-name { font-weight: 600; font-size: 15px; min-width: 36px; }
+  .day-badge {
+    font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500;
+  }
+  .strength .day-badge { background: #F5E1D6; color: #8A4A1F; }
+  .posture .day-badge { background: #DCEFE6; color: #1F6E4E; }
+  .cardio .day-badge { background: #DCE7F5; color: #1F4E8A; }
+  .rest .day-badge { background: #ECEBE5; color: #6B6A65; }
+
+  .task-row {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 0; border-top: 1px solid #F0EEE6;
+  }
+  .task-row:first-of-type { border-top: none; }
+  .task-row input[type="checkbox"] {
+    width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #C9793F; cursor: pointer;
+  }
+  .task-main { flex: 1; min-width: 0; }
+  .task-text { font-size: 14px; line-height: 1.4; }
+  .task-text.done { text-decoration: line-through; color: #A6A49C; }
+  .task-row.locked .task-text { color: #C4C2B8; }
+
+  .video-area { margin-top: 10px; }
+  .video-frame-wrap {
+    position: relative; width: 100%; padding-top: 56.25%; border-radius: 10px;
+    overflow: hidden; background: #111; margin-top: 6px;
+  }
+  .video-frame-wrap iframe, .video-frame-wrap video {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;
+  }
+  .video-btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .link-btn {
+    font-size: 12.5px; font-weight: 500; color: #C9793F; background: #FBF3EC;
+    border: 1px solid #EAD3BE; padding: 5px 11px; border-radius: 20px; cursor: pointer;
+  }
+  .link-btn:hover { background: #F5E1D0; }
+  .link-btn.ghost { background: #fff; color: #6B6A65; border-color: #E3E1D8; }
+
+  .add-video-form {
+    display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;
+  }
+  .add-video-form input[type="text"] {
+    flex: 1; min-width: 160px; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid #D8D6CD; font-size: 13px;
+  }
+  .add-video-form button {
+    padding: 7px 14px; border-radius: 8px; border: none; background: #C9793F;
+    color: #fff; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .add-video-form button:hover { background: #B56A34; }
+  .hint { font-size: 11.5px; color: #A6A49C; margin-top: 4px; }
+
+  footer { text-align: center; font-size: 12px; color: #A6A49C; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>12-week bodyweight training tracker</h1>
+  <p class="sub">Paste a video link for each move once — it plays right here, and moves to the next exercise as you check things off.</p>
+
+  <div class="top-controls">
+    <div class="week-picker">
+      <span>Week</span>
+      <select id="weekSel"></select>
+      <span style="color:#A6A49C;">of 12</span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-bar" id="weekBar"></div></div>
+      <span class="progress-pct" id="weekPct">0%</span>
+    </div>
+  </div>
+
+  <div id="days"></div>
+
+  <footer>Progress and saved video links stay in this browser.</footer>
+</div>
+
+<script>
+const PLAN = [
+  { day: "Mon", type: "Strength (no equipment)", cls: "strength", tasks: [
+    { id: "squat", label: "Bodyweight squats — 3x15" },
+    { id: "pushup", label: "Push-ups — 3x12-15" },
+    { id: "lunge", label: "Reverse lunges — 3x12 each leg" },
+    { id: "ytw", label: "Prone Y-T-W raises — 3x10 each" },
+    { id: "plank", label: "Plank — 3x30-45s" },
+    { id: "deadbug", label: "Dead bugs — 3x10 each side" },
+    { id: "bicycle", label: "Bicycle crunches — 3x15 each side" },
+    { id: "sideplank", label: "Side plank — 3x20-30s each side" }
+  ]},
+  { day: "Tue", type: "Posture & mobility", cls: "posture", tasks: [
+    { id: "wallangel", label: "Wall angels — 3x12" },
+    { id: "ytw", label: "Prone Y-T-W raises — 3x10 each" },
+    { id: "chintuck", label: "Chin tucks — 3x10" },
+    { id: "doorstretch", label: "Doorway chest stretch — 3x30s" },
+    { id: "catcow", label: "Cat-cow — 3x10" },
+    { id: "cobra", label: "Cobra stretch — 3x20s hold" },
+    { id: "walk", label: "Walk — 15-20 min" }
+  ]},
+  { day: "Wed", type: "Strength (no equipment)", cls: "strength", tasks: [
+    { id: "squat", label: "Bodyweight squats — 3x15" },
+    { id: "pushup", label: "Push-ups — 3x12-15" },
+    { id: "lunge", label: "Reverse lunges — 3x12 each leg" },
+    { id: "ytw", label: "Prone Y-T-W raises — 3x10 each" },
+    { id: "plank", label: "Plank — 3x30-45s" },
+    { id: "deadbug", label: "Dead bugs — 3x10 each side" },
+    { id: "bicycle", label: "Bicycle crunches — 3x15 each side" },
+    { id: "sideplank", label: "Side plank — 3x20-30s each side" }
+  ]},
+  { day: "Thu", type: "Posture & mobility", cls: "posture", tasks: [
+    { id: "wallangel", label: "Wall angels — 3x12" },
+    { id: "ytw", label: "Prone Y-T-W raises — 3x10 each" },
+    { id: "chintuck", label: "Chin tucks — 3x10" },
+    { id: "doorstretch", label: "Doorway chest stretch — 3x30s" },
+    { id: "catcow", label: "Cat-cow — 3x10" },
+    { id: "cobra", label: "Cobra stretch — 3x20s hold" },
+    { id: "walk", label: "Walk — 15-20 min" }
+  ]},
+  { day: "Fri", type: "Strength (no equipment)", cls: "strength", tasks: [
+    { id: "squat", label: "Bodyweight squats — 3x15" },
+    { id: "pushup", label: "Push-ups — 3x12-15" },
+    { id: "lunge", label: "Reverse lunges — 3x12 each leg" },
+    { id: "ytw", label: "Prone Y-T-W raises — 3x10 each" },
+    { id: "plank", label: "Plank — 3x30-45s" },
+    { id: "deadbug", label: "Dead bugs — 3x10 each side" },
+    { id: "bicycle", label: "Bicycle crunches — 3x15 each side" },
+    { id: "sideplank", label: "Side plank — 3x20-30s each side" }
+  ]},
+  { day: "Sat", type: "Light cardio", cls: "cardio", tasks: [
+    { id: "cardio", label: "Brisk walk (or cycle/swim if available) — 20-30 min" },
+    { id: "fullstretch", label: "Stretch" }
+  ]},
+  { day: "Sun", type: "Rest", cls: "rest", tasks: [
+    { id: "reststretch", label: "Rest — optional light stretch" }
+  ]}
+];
+
+const sel = document.getElementById('weekSel');
+for (let w = 1; w <= 12; w++) {
+  const o = document.createElement('option');
+  o.value = w; o.textContent = w;
+  sel.appendChild(o);
+}
+
+let currentWeek = 1;
+let checkState = {};
+let videoLinks = {};
+
+function checkKey(w) { return 'tracker-check-' + w; }
+const VIDEO_KEY = 'tracker-video-links';
+
+function loadVideos() {
+  try {
+    const raw = localStorage.getItem(VIDEO_KEY);
+    videoLinks = raw ? JSON.parse(raw) : {};
+  } catch (e) { videoLinks = {}; }
+}
+
+function saveVideos() {
+  try { localStorage.setItem(VIDEO_KEY, JSON.stringify(videoLinks)); } catch (e) {}
+}
+
+function loadWeek(w) {
+  checkState = {};
+  try {
+    const raw = localStorage.getItem(checkKey(w));
+    if (raw) checkState = JSON.parse(raw);
+  } catch (e) { checkState = {}; }
+  render();
+}
+
+function saveWeek() {
+  try { localStorage.setItem(checkKey(currentWeek), JSON.stringify(checkState)); } catch (e) {}
+}
+
+function youtubeEmbedUrl(url) {
+  let m = url.match(/(?:youtu\.be\/|youtube\.com\/watch\?v=|youtube\.com\/embed\/|youtube\.com\/shorts\/)([\w-]{6,})/);
+  if (m) return "https://www.youtube.com/embed/" + m[1];
+  return null;
+}
+
+function buildVideoArea(task, container) {
+  const wrap = document.createElement('div');
+  wrap.className = 'video-area';
+
+  function renderPlayerOrForm() {
+    wrap.innerHTML = '';
+    const saved = videoLinks[task.id];
+    if (saved) {
+      const frameWrap = document.createElement('div');
+      frameWrap.className = 'video-frame-wrap';
+      const embedUrl = youtubeEmbedUrl(saved);
+      if (embedUrl) {
+        const iframe = document.createElement('iframe');
+        iframe.src = embedUrl;
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+        iframe.allowFullscreen = true;
+        frameWrap.appendChild(iframe);
+      } else {
+        const video = document.createElement('video');
+        video.src = saved;
+        video.controls = true;
+        frameWrap.appendChild(video);
+      }
+      wrap.appendChild(frameWrap);
+
+      const row = document.createElement('div');
+      row.className = 'video-btn-row';
+      row.style.marginTop = '6px';
+      const changeBtn = document.createElement('button');
+      changeBtn.className = 'link-btn ghost';
+      changeBtn.textContent = 'Change video';
+      changeBtn.onclick = () => { showInput(); };
+      row.appendChild(changeBtn);
+      if (embedUrl) {
+        const openLink = document.createElement('a');
+        openLink.className = 'link-btn ghost';
+        openLink.href = saved;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = 'If it won\u2019t play, open on YouTube ↗';
+        row.appendChild(openLink);
+      }
+      wrap.appendChild(row);
+    } else {
+      showForm();
+    }
+  }
+
+  function showForm() {
+    wrap.innerHTML = '';
+    const btnRow = document.createElement('div');
+    btnRow.className = 'video-btn-row';
+    const addBtn = document.createElement('button');
+    addBtn.className = 'link-btn';
+    addBtn.textContent = '+ Add video link';
+    addBtn.onclick = () => { showInput(); };
+    btnRow.appendChild(addBtn);
+    wrap.appendChild(btnRow);
+  }
+
+  function showInput() {
+    wrap.innerHTML = '';
+    const form = document.createElement('div');
+    form.className = 'add-video-form';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Paste YouTube or video link';
+    if (videoLinks[task.id]) input.value = videoLinks[task.id];
+    const btn = document.createElement('button');
+    btn.textContent = 'Save';
+    btn.onclick = () => {
+      const val = input.value.trim();
+      if (val) {
+        videoLinks[task.id] = val;
+        saveVideos();
+      }
+      renderPlayerOrForm();
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btn.click(); });
+    form.appendChild(input);
+    form.appendChild(btn);
+    wrap.appendChild(form);
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'Works with YouTube links, or a direct .mp4 link.';
+    wrap.appendChild(hint);
+  }
+
+  renderPlayerOrForm();
+  container.appendChild(wrap);
+}
+
+function render() {
+  loadVideos();
+  const container = document.getElementById('days');
+  container.innerHTML = '';
+  let totalTasks = 0, doneTasks = 0;
+
+  PLAN.forEach((d, di) => {
+    const card = document.createElement('div');
+    card.className = 'day-card ' + d.cls;
+
+    const head = document.createElement('div');
+    head.className = 'day-head';
+    head.innerHTML = '<span class="day-name">' + d.day + '</span><span class="day-badge">' + d.type + '</span>';
+    card.appendChild(head);
+
+    let firstUnchecked = d.tasks.findIndex((t, ti) => !checkState[di + '-' + ti]);
+
+    d.tasks.forEach((task, ti) => {
+      totalTasks++;
+      const key = di + '-' + ti;
+      const checked = !!checkState[key];
+      if (checked) doneTasks++;
+
+      const row = document.createElement('div');
+      row.className = 'task-row';
+      const isActive = ti === firstUnchecked;
+      if (!checked && !isActive) row.classList.add('locked');
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = checked;
+      cb.addEventListener('change', () => {
+        checkState[key] = cb.checked;
+        saveWeek();
+        render();
+      });
+
+      const main = document.createElement('div');
+      main.className = 'task-main';
+
+      const textEl = document.createElement('div');
+      textEl.className = 'task-text' + (checked ? ' done' : '');
+      textEl.textContent = task.label;
+      main.appendChild(textEl);
+
+      if (isActive && !checked) {
+        buildVideoArea(task, main);
+      }
+
+      row.appendChild(cb);
+      row.appendChild(main);
+      card.appendChild(row);
+    });
+
+    container.appendChild(card);
+  });
+
+  const pct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+  document.getElementById('weekBar').style.width = pct + '%';
+  document.getElementById('weekPct').textContent = pct + '%';
+}
+
+sel.addEventListener('change', () => {
+  currentWeek = parseInt(sel.value, 10);
+  loadWeek(currentWeek);
+});
+
+sel.value = 1;
+loadWeek(1);
+</script>
+</body>
+</html>
